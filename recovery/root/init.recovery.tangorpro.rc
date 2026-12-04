@@ -1,0 +1,38 @@
+on early-init
+    setprop sys.usb.configfs 1
+
+on boot
+    chmod 0666 /sys/class/backlight/panel0-backlight/brightness
+
+# Titan M2 (citadel) services for FBE/Weaver decryption.
+# Binary paths confirmed from device/google/gs201-sepolicy dauntless/file_contexts:
+#   /vendor/bin/hw/citadeld
+#   /vendor/bin/hw/android.hardware.security.keymint-service.citadel
+#   /vendor/bin/hw/android.hardware.weaver@1.0-service.citadel
+#   device node: /dev/gsc0
+# Arguments/user/group/class are NOT in those files: if a service fails, copy its
+# definition from stock /vendor/etc/init/ (see tools/extract_stock.sh output).
+service citadeld-recovery /vendor/bin/hw/citadeld
+    user root
+    group root
+    disabled
+    seclabel u:r:recovery:s0
+
+service keymint-recovery /vendor/bin/hw/android.hardware.security.keymint-service.citadel
+    interface aidl android.hardware.security.keymint.IKeyMintDevice/default
+    user root
+    group root
+    disabled
+    seclabel u:r:recovery:s0
+
+service weaver-recovery /vendor/bin/hw/android.hardware.weaver@1.0-service.citadel
+    interface android.hardware.weaver@1.0::IWeaver default
+    user root
+    group root
+    disabled
+    seclabel u:r:recovery:s0
+
+on property:ro.crypto.state=encrypted
+    start citadeld-recovery
+    start keymint-recovery
+    start weaver-recovery
